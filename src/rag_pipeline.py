@@ -14,9 +14,7 @@ class RAGPipeline:
     """Complete RAG pipeline for QA."""
 
     def __init__(
-        self,
-        embedding_model: str = "text-embedding-ada-002",
-        vector_store_type: str = "faiss"
+        self, embedding_model: str = "hashing", vector_store_type: str = "memory"
     ):
         """Initialize the RAGPipeline.
 
@@ -27,7 +25,7 @@ class RAGPipeline:
         self.embedding_generator = EmbeddingGenerator(model=embedding_model)
         self.vector_store = VectorStore(
             embedding_dim=self.embedding_generator.get_embedding_dimension(),
-            store_type=vector_store_type
+            store_type=vector_store_type,
         )
 
     def add_documents(self, documents: list[dict[str, Any]]) -> None:
@@ -42,10 +40,7 @@ class RAGPipeline:
 
             self.vector_store.add_vector(
                 vector=embedding,
-                metadata={
-                    "text": text,
-                    "doc_id": doc.get("id", "unknown")
-                }
+                metadata={"text": text, "doc_id": doc.get("id", "unknown")},
             )
 
     def retrieve(self, query: str, k: int = 5) -> list[dict[str, Any]]:
@@ -62,11 +57,7 @@ class RAGPipeline:
         results = self.vector_store.search(query_embedding, k=k)
         return results
 
-    def generate_answer(
-        self,
-        query: str,
-        context: list[str]
-    ) -> str:
+    def generate_answer(self, query: str, context: list[str]) -> str:
         """Generate answer using retrieved context.
 
         Args:
@@ -76,9 +67,13 @@ class RAGPipeline:
         Returns:
             Generated answer.
         """
-        context_text = "\n\n".join([c.get("metadata", {}).get("text", "") for c in context])
+        context_text = "\n\n".join(
+            [c.get("metadata", {}).get("text", "") for c in context]
+        )
 
-        answer = f"Based on the retrieved context for '{query}': {context_text[:500]}..."
+        answer = (
+            f"Based on the retrieved context for '{query}': {context_text[:500]}..."
+        )
 
         return answer
 
@@ -100,13 +95,11 @@ class RAGPipeline:
             "question": question,
             "answer": answer,
             "sources": retrieved,
-            "num_sources": len(retrieved)
+            "num_sources": len(retrieved),
         }
 
 
-def create_rag_pipeline(
-    embedding_model: str = "text-embedding-ada-002"
-) -> RAGPipeline:
+def create_rag_pipeline(embedding_model: str = "hashing") -> RAGPipeline:
     """Factory function to create RAG pipeline.
 
     Args:

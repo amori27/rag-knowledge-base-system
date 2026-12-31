@@ -1,7 +1,7 @@
 """Vector Store Module.
 
 This module provides vector storage and retrieval capabilities
-using FAISS and Chroma.
+using FAISS or a NumPy in-memory index.
 """
 
 from typing import Any
@@ -17,7 +17,7 @@ class VectorStore:
 
         Args:
             embedding_dim: Dimension of embeddings.
-            store_type: Type of vector store (faiss, chroma).
+            store_type: "faiss" or any other value for the NumPy in-memory index.
         """
         self.embedding_dim = embedding_dim
         self.store_type = store_type
@@ -29,14 +29,13 @@ class VectorStore:
         """Initialize the vector store backend."""
         if self.store_type == "faiss":
             import faiss
+
             self.index = faiss.IndexFlatL2(self.embedding_dim)
         else:
             self.index = None
 
     def add_vector(
-        self,
-        vector: np.ndarray,
-        metadata: dict[str, Any] | None = None
+        self, vector: np.ndarray, metadata: dict[str, Any] | None = None
     ) -> None:
         """Add a vector to the store.
 
@@ -56,11 +55,7 @@ class VectorStore:
         self.vectors.append(vector)
         self.metadata.append(metadata or {})
 
-    def search(
-        self,
-        query_vector: np.ndarray,
-        k: int = 5
-    ) -> list[dict[str, Any]]:
+    def search(self, query_vector: np.ndarray, k: int = 5) -> list[dict[str, Any]]:
         """Search for similar vectors.
 
         Args:
@@ -77,18 +72,28 @@ class VectorStore:
 
         if self.store_type == "faiss":
             distances, indices = self.index.search(query_vector, k)
+        elif not self.vectors:
+            return []
         else:
-            distances = [0.0] * k
-            indices = [[i for i in range(min(k, len(self.vectors)))]]
+            matrix = np.vstack(self.vectors).astype(np.float32)
+            squared = ((matrix - query_vector) ** 2).sum(axis=1)
+            order = np.argsort(squared)[:k]
+            distances = [squared[order].tolist()]
+            indices = [order.tolist()]
 
         results = []
         for i, (dist, idx) in enumerate(zip(distances[0], indices[0])):
-            if idx < len(self.metadata):
-                results.append({
-                    "rank": i + 1,
-                    "distance": float(dist),
-                    "metadata": self.metadata[idx]
-                })
+            if 0 <= idx < len(self.metadata):
+                meta = self.metadata[idx]
+                results.append(
+                    {
+                        "rank": i + 1,
+                        "distance": float(dist),
+                        "score": 1.0 / (1.0 + float(dist)),
+                        "text": meta.get("text", ""),
+                        "metadata": meta,
+                    }
+                )
 
         return results
 
@@ -100,6 +105,7 @@ class VectorStore:
         """
         if self.store_type == "faiss":
             import faiss
+
             faiss.write_index(self.index, f"{path}.index")
 
     def load(self, path: str) -> None:
@@ -110,12 +116,12 @@ class VectorStore:
         """
         if self.store_type == "faiss":
             import faiss
+
             self.index = faiss.read_index(f"{path}.index")
 
 
 def create_vector_store(
-    embedding_dim: int = 1536,
-    store_type: str = "faiss"
+    embedding_dim: int = 1536, store_type: str = "faiss"
 ) -> VectorStore:
     """Factory function to create a vector store.
 

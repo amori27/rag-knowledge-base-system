@@ -11,11 +11,7 @@ from typing import Any
 class DocumentProcessor:
     """Handles document processing and chunking."""
 
-    def __init__(
-        self,
-        chunk_size: int = 1000,
-        chunk_overlap: int = 200
-    ):
+    def __init__(self, chunk_size: int = 1000, chunk_overlap: int = 200):
         """Initialize the DocumentProcessor.
 
         Args:
@@ -42,12 +38,14 @@ class DocumentProcessor:
             end = start + self.chunk_size
             chunk_text = text[start:end]
 
-            chunks.append({
-                "id": f"chunk_{chunk_id}",
-                "text": chunk_text.strip(),
-                "start": start,
-                "end": end
-            })
+            chunks.append(
+                {
+                    "id": f"chunk_{chunk_id}",
+                    "text": chunk_text.strip(),
+                    "start": start,
+                    "end": end,
+                }
+            )
 
             start += self.chunk_size - self.chunk_overlap
             chunk_id += 1
@@ -63,9 +61,9 @@ class DocumentProcessor:
         Returns:
             List of document chunks.
         """
-        if file_path.endswith('.txt'):
+        if file_path.endswith(".txt"):
             return self._process_txt(file_path)
-        elif file_path.endswith('.pdf'):
+        elif file_path.endswith(".pdf"):
             return self._process_pdf(file_path)
         else:
             return self._process_txt(file_path)
@@ -80,7 +78,7 @@ class DocumentProcessor:
             List of chunks.
         """
         try:
-            with open(file_path, 'r', encoding='utf-8') as f:
+            with open(file_path, "r", encoding="utf-8") as f:
                 text = f.read()
             return self.chunk_text(text)
         except Exception:  # noqa: BLE001
@@ -109,9 +107,9 @@ class DocumentProcessor:
         return {
             "word_count": len(text.split()),
             "char_count": len(text),
-            "line_count": len(text.split('\n')),
-            "has_numbers": bool(re.search(r'\d+', text)),
-            "has_urls": bool(re.search(r'http[s]?://', text))
+            "line_count": len(text.split("\n")),
+            "has_numbers": bool(re.search(r"\d+", text)),
+            "has_urls": bool(re.search(r"http[s]?://", text)),
         }
 
 
@@ -124,6 +122,6 @@ def clean_text_for_chunking(text: str) -> str:
     Returns:
         Cleaned text.
     """
-    text = re.sub(r'\s+', ' ', text)
-    text = re.sub(r'\n{3,}', '\n\n', text)
+    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
