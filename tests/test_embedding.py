@@ -1,5 +1,7 @@
 """Tests for embedding generation."""
 
+import pytest
+
 from src.embedding import EmbeddingGenerator, generate_random_embedding
 
 
@@ -8,7 +10,7 @@ class TestEmbeddingGenerator:
 
     def test_default_model(self):
         gen = EmbeddingGenerator()
-        assert gen.model == "text-embedding-ada-002"
+        assert gen.model == "hashing"
 
     def test_custom_model(self):
         gen = EmbeddingGenerator(model="text-embedding-3-small")
@@ -22,13 +24,27 @@ class TestEmbeddingGenerator:
     def test_generate_embedding_dimension(self):
         gen = EmbeddingGenerator()
         result = gen.generate("test")
-        assert len(result) == 16
+        assert len(result) == 384
 
-    def test_generate_values_between_zero_and_one(self):
+    def test_generate_is_unit_length(self):
         gen = EmbeddingGenerator()
         result = gen.generate("some text")
-        for val in result:
-            assert 0.0 <= val <= 1.0
+        assert sum(v * v for v in result) == pytest.approx(1.0)
+
+    def test_similar_texts_are_closer(self):
+        gen = EmbeddingGenerator()
+        query = gen.generate("vector search with embeddings")
+        related = gen.generate("embeddings power vector search")
+        unrelated = gen.generate("the weather is sunny today")
+
+        def dot(a, b):
+            return sum(x * y for x, y in zip(a, b))
+
+        assert dot(query, related) > dot(query, unrelated)
+
+    def test_invalid_dimension(self):
+        with pytest.raises(ValueError):
+            EmbeddingGenerator(dim=0)
 
     def test_generate_deterministic(self):
         gen = EmbeddingGenerator()
@@ -48,7 +64,7 @@ class TestEmbeddingGenerator:
         assert len(results) == 3
         for r in results:
             assert isinstance(r, list)
-            assert len(r) == 16
+            assert len(r) == 384
 
     def test_generate_batch_empty(self):
         gen = EmbeddingGenerator()
@@ -56,21 +72,21 @@ class TestEmbeddingGenerator:
         assert results == []
 
     def test_get_embedding_dimension(self):
-        gen = EmbeddingGenerator()
-        assert gen.get_embedding_dimension() == 1536
+        assert EmbeddingGenerator().get_embedding_dimension() == 384
+        assert EmbeddingGenerator(dim=64).get_embedding_dimension() == 64
 
     def test_generate_empty_string(self):
         gen = EmbeddingGenerator()
         result = gen.generate("")
-        assert isinstance(result, list)
-        assert len(result) == 16
+        assert result == [0.0] * 384
+        assert len(result) == 384
 
     def test_generate_long_text(self):
         gen = EmbeddingGenerator()
         long_text = "word " * 10000
         result = gen.generate(long_text)
         assert isinstance(result, list)
-        assert len(result) == 16
+        assert len(result) == 384
 
 
 class TestGenerateRandomEmbedding:

@@ -1,6 +1,6 @@
 # RAG Knowledge Base System
 
-A clean, lightweight RAG (Retrieval-Augmented Generation) pipeline in pure Python. Document chunking, embeddings, vector storage, and retrieval — all in a few hundred lines, with a swappable backend at each layer.
+A small RAG (Retrieval-Augmented Generation) pipeline in pure Python: document chunking, local hashed embeddings, vector storage and retrieval. NumPy is the only runtime dependency; FAISS can be used as the index when `faiss-cpu` is installed.
 
 ---
 
@@ -9,7 +9,7 @@ A clean, lightweight RAG (Retrieval-Augmented Generation) pipeline in pure Pytho
 ```
 ┌────────────────┐    ┌──────────────────┐    ┌─────────────────┐    ┌──────────────┐
 │  Documents     │──▶ │ DocumentProcessor│──▶ │ EmbeddingGener. │──▶ │ VectorStore  │
-│  (text/files)  │    │  (chunking)      │    │ (text → vec)    │    │ (FAISS/Chroma)│
+│  (text/files)  │    │  (chunking)      │    │ (text → vec)    │    │ (NumPy/FAISS) │
 └────────────────┘    └──────────────────┘    └──────────────────┘    └──────────────┘
                                                                               │
                                                                               ▼
@@ -31,8 +31,7 @@ from src.rag_pipeline import RAGPipeline
 
 # 1. Build a pipeline
 pipeline = RAGPipeline(
-    embedding_model="text-embedding-ada-002",  # or any local sentence-transformer
-    vector_store_type="faiss",                # or "chroma"
+    vector_store_type="memory",  # or "faiss" (requires faiss-cpu)
 )
 
 # 2. Add documents
@@ -46,6 +45,8 @@ pipeline.add_documents(docs)
 hits = pipeline.retrieve("How does RAG reduce hallucination?", k=3)
 for h in hits:
     print(f"[{h['score']:.3f}] {h['text']}")
+
+answer = pipeline.query("What is vector search?", k=1)["answer"]
 ```
 
 ---
@@ -55,8 +56,8 @@ for h in hits:
 | Module | Purpose |
 |---|---|
 | `document.DocumentProcessor` | Splits text into overlapping chunks (`chunk_size`, `chunk_overlap`) |
-| `embedding.EmbeddingGenerator` | Generates embedding vectors; backend-agnostic |
-| `vector_store.VectorStore` | FAISS or Chroma backends; add/remove/query with metadata |
+| `embedding.EmbeddingGenerator` | Hashed unigram/bigram embeddings, unit length, no API needed |
+| `vector_store.VectorStore` | NumPy or FAISS L2 index; add/search/save with metadata |
 | `rag_pipeline.RAGPipeline` | Glue class: `add_documents`, `retrieve`, full QA flow |
 
 ---
@@ -67,8 +68,8 @@ for h in hits:
 |---|---|---|
 | `chunk_size` | 1000 | Characters per chunk |
 | `chunk_overlap` | 200 | Overlap between adjacent chunks |
-| `embedding_dim` | 1536 | Vector dimension (match your embedding model) |
-| `store_type` | `faiss` | `faiss` (in-memory) or `chroma` (persistent) |
+| `dim` | 384 | Embedding dimension |
+| `vector_store_type` | `memory` | `memory` (NumPy) or `faiss` |
 | `k` | 5 | Top-k chunks returned per query |
 
 ---

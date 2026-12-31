@@ -16,6 +16,7 @@ def _make_vector_store(dim=4, store_type="faiss"):
         if "src.vector_store" in sys.modules:
             del sys.modules["src.vector_store"]
         from src.vector_store import VectorStore
+
         vs = VectorStore(embedding_dim=dim, store_type=store_type)
         return vs, mock_faiss, mock_index
 
@@ -166,6 +167,7 @@ class TestCreateVectorStore:
             if "src.vector_store" in sys.modules:
                 del sys.modules["src.vector_store"]
             from src.vector_store import create_vector_store
+
             vs = create_vector_store()
             assert vs.embedding_dim == 1536
             assert vs.store_type == "faiss"
